@@ -48,3 +48,8 @@ storage/
 # Build artifacts
 build/
 *.whl
+
+# Local development artifacts
+*.m9-backup
+database-inspection.sql
+m9-e2e-output.txt
