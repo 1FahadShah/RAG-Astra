@@ -1,4 +1,6 @@
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,7 @@ from app.db.session import get_db
 from app.schemas.search import (
     HybridSearchRequest,
     HybridSearchResponse,
+    HybridSearchResult,
 )
 from app.services.hybrid_retrieval import retrieve_hybrid_chunks
 from app.services.semantic_retrieval import (
@@ -13,6 +16,7 @@ from app.services.semantic_retrieval import (
     RetrievalInputError,
 )
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Search"])
 
@@ -22,8 +26,6 @@ def hybrid_search(
     request: HybridSearchRequest,
     db: Session = Depends(get_db),
 ) -> HybridSearchResponse:
-    """Search ready documents using semantic and keyword retrieval."""
-
     candidate_limit = (
         request.candidate_limit
         if request.candidate_limit is not None
@@ -39,13 +41,22 @@ def hybrid_search(
             rrf_k=request.rrf_k,
         )
 
+        # Convert retrieval-layer objects into API response models.
+        response_items = [
+            HybridSearchResult.model_validate(
+                item,
+                from_attributes=True,
+            )
+            for item in results
+        ]
+
         return HybridSearchResponse(
             query=request.query,
-            items=results,
+            items=response_items,
             limit=request.limit,
             candidate_limit=candidate_limit,
             rrf_k=request.rrf_k,
-            returned=len(results),
+            returned=len(response_items),
         )
 
     except RetrievalInputError as exc:
@@ -55,6 +66,7 @@ def hybrid_search(
         ) from exc
 
     except Exception as exc:
+        logger.exception("Hybrid search failed")
         raise HTTPException(
             status_code=500,
             detail="An internal error occurred during hybrid search.",

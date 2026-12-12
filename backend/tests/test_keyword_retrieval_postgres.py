@@ -1,7 +1,7 @@
+
 import os
 import unittest
 import uuid
-from unittest.mock import patch
 
 from alembic import command
 from alembic.config import Config
@@ -15,6 +15,16 @@ from app.services.keyword_retrieval import retrieve_keyword_chunks
 
 
 TEST_DATABASE_URL = os.getenv("RAG_ASTRA_TEST_DATABASE_URL")
+
+POOL_CONFIG = {
+    "pool_pre_ping": True,
+    "pool_size": 1,
+    "max_overflow": 0,
+    "pool_recycle": 300,
+    "connect_args": {
+        "connect_timeout": 10,
+    },
+}
 
 
 @unittest.skipUnless(
@@ -32,7 +42,7 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
             url = url.set(drivername="postgresql+psycopg")
 
         cls.schema_name = f"rag_astra_test_{uuid.uuid4().hex}"
-        cls.admin_engine = create_engine(url, pool_pre_ping=True)
+        cls.admin_engine = create_engine(url, **POOL_CONFIG)
         cls.engine = None
 
         try:
@@ -43,20 +53,21 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
 
             cls.engine = create_engine(
                 url,
-                connect_args={
-                    "options": f"-csearch_path={cls.schema_name}"
-                },
                 pool_pre_ping=True,
+                pool_size=1,
+                max_overflow=0,
+                pool_recycle=300,
+                connect_args={
+                    "options": f"-csearch_path={cls.schema_name},extensions,public",
+                    "connect_timeout": 10,
+                },
             )
 
             config = Config("alembic.ini")
-            migration_connection = cls.engine.connect()
-            config.attributes["connection"] = migration_connection
 
-            try:
+            with cls.engine.connect() as migration_connection:
+                config.attributes["connection"] = migration_connection
                 command.upgrade(config, "head")
-            finally:
-                migration_connection.close()
 
             cls.SessionFactory = sessionmaker(
                 bind=cls.engine,
@@ -68,15 +79,17 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
             if cls.engine is not None:
                 cls.engine.dispose()
 
-            with cls.admin_engine.begin() as connection:
-                connection.execute(
-                    text(
-                        f'DROP SCHEMA IF EXISTS '
-                        f'"{cls.schema_name}" CASCADE'
+            try:
+                with cls.admin_engine.begin() as connection:
+                    connection.execute(
+                        text(
+                            f'DROP SCHEMA IF EXISTS '
+                            f'"{cls.schema_name}" CASCADE'
+                        )
                     )
-                )
+            finally:
+                cls.admin_engine.dispose()
 
-            cls.admin_engine.dispose()
             raise
 
     @classmethod
