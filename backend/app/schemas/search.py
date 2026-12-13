@@ -1,4 +1,5 @@
 
+import uuid
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -8,6 +9,7 @@ class HybridSearchRequest(BaseModel):
     """Validated request for hybrid knowledge retrieval."""
 
     query: str = Field(min_length=1, max_length=2000)
+    knowledge_base_id: uuid.UUID | None = None
     limit: int = Field(default=5, ge=1, le=100)
     candidate_limit: int | None = Field(default=None, ge=1, le=100)
     rrf_k: int = Field(default=60, ge=1, le=10000)

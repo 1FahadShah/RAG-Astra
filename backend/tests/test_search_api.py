@@ -1,7 +1,7 @@
 
 import unittest
 import uuid
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -19,6 +19,7 @@ class TestHybridSearchAPI(unittest.TestCase):
         self.client = TestClient(app)
 
     def tearDown(self):
+        self.client.close()
         app.dependency_overrides.pop(get_db, None)
 
     @staticmethod
@@ -68,6 +69,7 @@ class TestHybridSearchAPI(unittest.TestCase):
             limit=5,
             candidate_limit=None,
             rrf_k=60,
+            knowledge_base_id=None,
         )
 
     @patch("app.api.search.retrieve_hybrid_chunks")
@@ -96,6 +98,44 @@ class TestHybridSearchAPI(unittest.TestCase):
             limit=3,
             candidate_limit=7,
             rrf_k=40,
+            knowledge_base_id=None,
+        )
+
+    @patch("app.api.search.retrieve_hybrid_chunks")
+    def test_knowledge_base_id_is_forwarded(self, mock_search):
+        mock_search.return_value = []
+        knowledge_base_id = uuid.uuid4()
+
+        # The API checks that the requested Knowledge Base exists.
+        # Provide a mock DB that returns an existing record.
+        mock_db = MagicMock()
+        mock_db.query.return_value.filter.return_value.first.return_value = (
+            MagicMock()
+        )
+
+        def override_get_db():
+            yield mock_db
+
+        app.dependency_overrides[get_db] = override_get_db
+
+        response = self.client.post(
+            "/api/v1/search",
+            json={
+                "query": "enterprise security",
+                "knowledge_base_id": str(knowledge_base_id),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+
+        mock_db.query.assert_called_once()
+        mock_search.assert_called_once_with(
+            db=mock_db,
+            query="enterprise security",
+            limit=5,
+            candidate_limit=None,
+            rrf_k=60,
+            knowledge_base_id=knowledge_base_id,
         )
 
     @patch("app.api.search.retrieve_hybrid_chunks")
@@ -121,6 +161,7 @@ class TestHybridSearchAPI(unittest.TestCase):
             {"query": "valid", "candidate_limit": 0},
             {"query": "valid", "candidate_limit": 101},
             {"query": "valid", "rrf_k": 0},
+            {"query": "valid", "knowledge_base_id": "not-a-uuid"},
         ]
 
         for payload in invalid_payloads:

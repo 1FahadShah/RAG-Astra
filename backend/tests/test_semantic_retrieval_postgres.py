@@ -2,7 +2,6 @@
 import os
 import unittest
 import uuid
-from unittest.mock import patch
 
 from alembic import command
 from alembic.config import Config
@@ -11,6 +10,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.models import Document, DocumentChunk, DocumentChunkEmbedding
+from app.models.knowledge_base import KnowledgeBase
 from app.services.embedding_service import EMBEDDING_DIMENSION, MODEL_NAME
 from app.services.semantic_retrieval import (
     RetrievalInputError,
@@ -48,7 +48,9 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
             cls.engine = create_engine(
                 url,
                 connect_args={
-                    "options": f"-csearch_path={cls.schema_name},extensions,public"
+                    "options": (
+                        f"-csearch_path={cls.schema_name},extensions,public"
+                    )
                 },
                 pool_pre_ping=True,
             )
@@ -106,6 +108,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
             session.execute(delete(DocumentChunkEmbedding))
             session.execute(delete(DocumentChunk))
             session.execute(delete(Document))
+            session.execute(delete(KnowledgeBase))
             session.commit()
 
     def add_result(
@@ -119,6 +122,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
         model_name=MODEL_NAME,
         page_number=1,
         section_title="Introduction",
+        knowledge_base_id=None,
     ):
         document = Document(
             id=uuid.uuid4(),
@@ -128,6 +132,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
             checksum_sha256=uuid.uuid4().hex * 2,
             storage_key=f"{uuid.uuid4().hex}.txt",
             status=status,
+            knowledge_base_id=knowledge_base_id,
         )
         session.add(document)
         session.flush()
@@ -184,7 +189,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
             )
             session.commit()
 
-            with patch(
+            with unittest.mock.patch(
                 "app.services.semantic_retrieval.embed_query",
                 return_value=self.vector_with_first_two(1.0, 0.0),
             ):
@@ -215,7 +220,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
                 )
             session.commit()
 
-            with patch(
+            with unittest.mock.patch(
                 "app.services.semantic_retrieval.embed_query",
                 return_value=self.vector_with_first_two(1.0, 0.0),
             ):
@@ -249,7 +254,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
             )
             session.commit()
 
-            with patch(
+            with unittest.mock.patch(
                 "app.services.semantic_retrieval.embed_query",
                 return_value=self.vector_with_first_two(1.0, 0.0),
             ):
@@ -272,7 +277,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
             )
             session.commit()
 
-            with patch(
+            with unittest.mock.patch(
                 "app.services.semantic_retrieval.embed_query",
                 return_value=self.vector_with_first_two(1.0, 0.0),
             ):
@@ -290,7 +295,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
 
     def test_no_matches_returns_empty_list(self):
         with self.SessionFactory() as session:
-            with patch(
+            with unittest.mock.patch(
                 "app.services.semantic_retrieval.embed_query",
                 return_value=self.vector_with_first_two(1.0, 0.0),
             ):
@@ -312,6 +317,59 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
                 with self.subTest(query=query, limit=limit):
                     with self.assertRaises(RetrievalInputError):
                         retrieve_chunks(session, query, limit=limit)
+
+    def test_knowledge_base_scope_excludes_other_knowledge_bases(self):
+        with self.SessionFactory() as session:
+            kb_a = KnowledgeBase(name="Semantic KB A")
+            kb_b = KnowledgeBase(name="Semantic KB B")
+            session.add_all([kb_a, kb_b])
+            session.flush()
+
+            _, chunk_a_id = self.add_result(
+                session,
+                filename="kb-a.txt",
+                content="Knowledge Base A document",
+                vector=self.vector_with_first_two(1.0, 0.0),
+                knowledge_base_id=kb_a.id,
+            )
+            _, chunk_b_id = self.add_result(
+                session,
+                filename="kb-b.txt",
+                content="Knowledge Base B document",
+                vector=self.vector_with_first_two(1.0, 0.0),
+                knowledge_base_id=kb_b.id,
+            )
+            session.commit()
+
+            query_vector = self.vector_with_first_two(1.0, 0.0)
+
+            with unittest.mock.patch(
+                "app.services.semantic_retrieval.embed_query",
+                return_value=query_vector,
+            ):
+                scoped_results = retrieve_chunks(
+                    session,
+                    "example query",
+                    knowledge_base_id=kb_a.id,
+                )
+
+                global_results = retrieve_chunks(
+                    session,
+                    "example query",
+                )
+
+            self.assertEqual(
+                [result.chunk_id for result in scoped_results],
+                [chunk_a_id],
+            )
+            self.assertNotIn(
+                chunk_b_id,
+                [result.chunk_id for result in scoped_results],
+            )
+            self.assertEqual(
+                {result.chunk_id for result in global_results},
+                {chunk_a_id, chunk_b_id},
+            )
 
 
 if __name__ == "__main__":

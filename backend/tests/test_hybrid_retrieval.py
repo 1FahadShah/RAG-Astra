@@ -125,8 +125,6 @@ class TestHybridRetrieval(unittest.TestCase):
 
         results, _, _ = self.run_hybrid(semantic, keyword)
 
-        # Both chunks occur at ranks 1 and 2, so their RRF scores tie.
-        # Deterministic UUID ordering breaks the tie.
         self.assertEqual(
             [result.chunk_id for result in results],
             [uuid.UUID(int=1), uuid.UUID(int=2)],
@@ -147,11 +145,13 @@ class TestHybridRetrieval(unittest.TestCase):
             None,
             "example query",
             limit=20,
+            knowledge_base_id=None,
         )
         keyword_mock.assert_called_once_with(
             None,
             "example query",
             limit=20,
+            knowledge_base_id=None,
         )
 
     def test_candidate_limit_is_capped_at_maximum(self):
@@ -206,20 +206,54 @@ class TestHybridRetrieval(unittest.TestCase):
 
         self.assertEqual(results, [])
 
+    def test_knowledge_base_id_is_forwarded_to_both_retrievers(self):
+        knowledge_base_id = uuid.uuid4()
+
+        _, semantic_mock, keyword_mock = self.run_hybrid(
+            [],
+            [],
+            limit=5,
+            knowledge_base_id=knowledge_base_id,
+        )
+
+        semantic_mock.assert_called_once_with(
+            None,
+            "example query",
+            limit=20,
+            knowledge_base_id=knowledge_base_id,
+        )
+        keyword_mock.assert_called_once_with(
+            None,
+            "example query",
+            limit=20,
+            knowledge_base_id=knowledge_base_id,
+        )
+
     def test_invalid_query_limit_candidate_limit_and_rrf_k(self):
         invalid_arguments = [
             {"query": "", "limit": 5},
             {"query": "   ", "limit": 5},
             {"query": "valid", "limit": 0},
-            {"query": "valid", "limit": MAX_RETRIEVAL_LIMIT + 1},
+            {
+                "query": "valid",
+                "limit": MAX_RETRIEVAL_LIMIT + 1,
+            },
             {"query": "valid", "limit": True},
-            {"query": "valid", "limit": 5, "candidate_limit": 0},
+            {
+                "query": "valid",
+                "limit": 5,
+                "candidate_limit": 0,
+            },
             {
                 "query": "valid",
                 "limit": 5,
                 "candidate_limit": MAX_RETRIEVAL_LIMIT + 1,
             },
-            {"query": "valid", "limit": 5, "candidate_limit": True},
+            {
+                "query": "valid",
+                "limit": 5,
+                "candidate_limit": True,
+            },
             {"query": "valid", "limit": 5, "rrf_k": 0},
             {"query": "valid", "limit": 5, "rrf_k": True},
         ]

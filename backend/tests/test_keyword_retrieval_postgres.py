@@ -10,6 +10,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.models import Document, DocumentChunk
+from app.models.knowledge_base import KnowledgeBase
 from app.services.semantic_retrieval import RetrievalInputError
 from app.services.keyword_retrieval import retrieve_keyword_chunks
 
@@ -58,7 +59,9 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
                 max_overflow=0,
                 pool_recycle=300,
                 connect_args={
-                    "options": f"-csearch_path={cls.schema_name},extensions,public",
+                    "options": (
+                        f"-csearch_path={cls.schema_name},extensions,public"
+                    ),
                     "connect_timeout": 10,
                 },
             )
@@ -113,6 +116,7 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
         with self.SessionFactory() as session:
             session.execute(delete(DocumentChunk))
             session.execute(delete(Document))
+            session.execute(delete(KnowledgeBase))
             session.commit()
 
     def add_chunk(
@@ -124,6 +128,7 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
         status="ready",
         page_number=1,
         section_title="Introduction",
+        knowledge_base_id=None,
     ):
         document = Document(
             id=uuid.uuid4(),
@@ -133,6 +138,7 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
             checksum_sha256=uuid.uuid4().hex * 2,
             storage_key=f"{uuid.uuid4().hex}.txt",
             status=status,
+            knowledge_base_id=knowledge_base_id,
         )
         session.add(document)
         session.flush()
@@ -270,6 +276,55 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
                             query,
                             limit=limit,
                         )
+
+    def test_knowledge_base_scope_excludes_other_knowledge_bases(self):
+        with self.SessionFactory() as session:
+            kb_a = KnowledgeBase(name="Keyword KB A")
+            kb_b = KnowledgeBase(name="Keyword KB B")
+            session.add_all([kb_a, kb_b])
+            session.flush()
+
+            _, chunk_a_id = self.add_chunk(
+                session,
+                filename="kb-a.txt",
+                content=(
+                    "Orion compliance controls protect confidential records."
+                ),
+                knowledge_base_id=kb_a.id,
+            )
+            _, chunk_b_id = self.add_chunk(
+                session,
+                filename="kb-b.txt",
+                content=(
+                    "Orion compliance controls protect confidential records."
+                ),
+                knowledge_base_id=kb_b.id,
+            )
+            session.commit()
+
+            scoped_results = retrieve_keyword_chunks(
+                session,
+                "orion compliance controls",
+                knowledge_base_id=kb_a.id,
+            )
+
+            global_results = retrieve_keyword_chunks(
+                session,
+                "orion compliance controls",
+            )
+
+            self.assertEqual(
+                [result.chunk_id for result in scoped_results],
+                [chunk_a_id],
+            )
+            self.assertNotIn(
+                chunk_b_id,
+                [result.chunk_id for result in scoped_results],
+            )
+            self.assertEqual(
+                {result.chunk_id for result in global_results},
+                {chunk_a_id, chunk_b_id},
+            )
 
 
 if __name__ == "__main__":

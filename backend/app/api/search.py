@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.models.knowledge_base import KnowledgeBase
 from app.schemas.search import (
     HybridSearchRequest,
     HybridSearchResponse,
@@ -26,11 +27,26 @@ def hybrid_search(
     request: HybridSearchRequest,
     db: Session = Depends(get_db),
 ) -> HybridSearchResponse:
+    """Run hybrid retrieval globally or within one Knowledge Base."""
+
     candidate_limit = (
         request.candidate_limit
         if request.candidate_limit is not None
         else min(request.limit * 4, MAX_RETRIEVAL_LIMIT)
     )
+
+    if request.knowledge_base_id is not None:
+        knowledge_base = (
+            db.query(KnowledgeBase)
+            .filter(KnowledgeBase.id == request.knowledge_base_id)
+            .first()
+        )
+
+        if knowledge_base is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Knowledge base not found.",
+            )
 
     try:
         results = retrieve_hybrid_chunks(
@@ -39,9 +55,9 @@ def hybrid_search(
             limit=request.limit,
             candidate_limit=request.candidate_limit,
             rrf_k=request.rrf_k,
+            knowledge_base_id=request.knowledge_base_id,
         )
 
-        # Convert retrieval-layer objects into API response models.
         response_items = [
             HybridSearchResult.model_validate(
                 item,

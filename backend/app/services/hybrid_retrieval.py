@@ -39,16 +39,11 @@ def retrieve_hybrid_chunks(
     limit: int = 5,
     candidate_limit: int | None = None,
     rrf_k: int = DEFAULT_RRF_K,
+    knowledge_base_id: UUID | None = None,
 ) -> list[HybridRetrievedChunk]:
     """Combine semantic and keyword rankings using Reciprocal Rank Fusion.
 
-    Both retrieval services are called independently. RRF combines their
-    rank positions rather than comparing their raw scores.
-
-    A chunk returned by both services is included only once. Its contribution
-    from each ranking is added to its final RRF score.
-
-    This function does not commit, roll back, or modify database records.
+    Both retrieval services receive the same Knowledge Base filter.
     """
     if not isinstance(query, str) or not query.strip():
         raise RetrievalInputError("The search query must be non-empty.")
@@ -86,14 +81,16 @@ def retrieve_hybrid_chunks(
         db,
         query.strip(),
         limit=candidate_limit,
+        knowledge_base_id=knowledge_base_id,
     )
+
     keyword_results = retrieve_keyword_chunks(
         db,
         query.strip(),
         limit=candidate_limit,
+        knowledge_base_id=knowledge_base_id,
     )
 
-    # Each chunk is keyed by its unique ID, so overlap is fused, not duplicated.
     fused: dict[UUID, dict] = {}
 
     for rank, result in enumerate(semantic_results, start=1):

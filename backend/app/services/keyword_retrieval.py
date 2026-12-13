@@ -1,3 +1,4 @@
+
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -30,14 +31,12 @@ def retrieve_keyword_chunks(
     db: Session,
     query: str,
     limit: int = 5,
+    knowledge_base_id: UUID | None = None,
 ) -> list[KeywordRetrievedChunk]:
     """Retrieve ready-document chunks using PostgreSQL full-text search.
 
-    Uses the English text-search configuration and the matching GIN index.
-    Higher ts_rank_cd scores indicate stronger lexical relevance; they are
-    ranking signals, not probabilities.
-
-    This function does not commit, roll back, or modify database records.
+    Knowledge Base filtering is applied in PostgreSQL before ranking
+    and limiting results.
     """
     if not isinstance(query, str) or not query.strip():
         raise RetrievalInputError("The search query must be non-empty.")
@@ -52,7 +51,6 @@ def retrieve_keyword_chunks(
             f"{MAX_RETRIEVAL_LIMIT}."
         )
 
-    # Keep the configuration literal consistent with the expression index.
     english_config = literal_column("'english'")
 
     search_vector = func.to_tsvector(
@@ -79,6 +77,15 @@ def retrieve_keyword_chunks(
             Document.status == "ready",
             search_vector.op("@@")(query_vector),
         )
+    )
+
+    if knowledge_base_id is not None:
+        statement = statement.where(
+            Document.knowledge_base_id == knowledge_base_id
+        )
+
+    statement = (
+        statement
         .order_by(rank.desc(), DocumentChunk.id.asc())
         .limit(limit)
     )

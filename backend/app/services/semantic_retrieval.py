@@ -36,14 +36,12 @@ def retrieve_chunks(
     db: Session,
     query: str,
     limit: int = 5,
+    knowledge_base_id: UUID | None = None,
 ) -> list[RetrievedChunk]:
     """Retrieve ready-document chunks using cosine similarity.
 
-    Only embeddings produced by the configured embedding model are searched.
-    Similarity is calculated as 1 minus pgvector cosine distance.
-    Higher scores indicate greater similarity; scores are not probabilities.
-
-    This function does not commit, roll back, or modify database records.
+    Knowledge Base filtering is applied in PostgreSQL before ranking
+    and limiting results.
     """
     if not isinstance(query, str) or not query.strip():
         raise RetrievalInputError("The search query must be non-empty.")
@@ -82,6 +80,15 @@ def retrieve_chunks(
             DocumentChunkEmbedding.model_name == MODEL_NAME,
             Document.status == "ready",
         )
+    )
+
+    if knowledge_base_id is not None:
+        statement = statement.where(
+            Document.knowledge_base_id == knowledge_base_id
+        )
+
+    statement = (
+        statement
         .order_by(distance.asc(), DocumentChunk.id.asc())
         .limit(limit)
     )
