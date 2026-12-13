@@ -1,7 +1,7 @@
-
 from fastapi import FastAPI
 
 from app.api.documents import router as documents_router
+from app.api.evidence import router as evidence_router
 from app.api.knowledge_bases import router as knowledge_bases_router
 from app.api.search import router as search_router
 from app.core.config import get_settings
@@ -27,6 +27,11 @@ app.include_router(
 
 app.include_router(
     search_router,
+    prefix=settings.api_v1_prefix,
+)
+
+app.include_router(
+    evidence_router,
     prefix=settings.api_v1_prefix,
 )
 
