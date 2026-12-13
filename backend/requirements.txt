@@ -9,3 +9,4 @@ pymupdf
 python-docx
 pgvector
 sentence-transformers
+google-genai
