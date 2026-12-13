@@ -28,6 +28,7 @@ class TestDocumentProcessingAPI(unittest.TestCase):
         self.document.content_type = "text/plain"
         self.document.file_size_bytes = 20
         self.document.checksum_sha256 = "a" * 64
+        self.document.knowledge_base_id = None
         self.document.status = "ready"
         self.document.created_at = now
         self.document.updated_at = now

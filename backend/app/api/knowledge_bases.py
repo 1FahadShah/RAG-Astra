@@ -1,20 +1,28 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.document import Document
 from app.models.knowledge_base import KnowledgeBase
+from app.schemas.document import DocumentListResponse, DocumentResponse
 from app.schemas.knowledge_base import (
     KnowledgeBaseCreate,
     KnowledgeBaseListResponse,
     KnowledgeBaseResponse,
     KnowledgeBaseUpdate,
 )
-
+from app.services.document_parser import DocumentParsingError
+from app.services.document_processing import (
+    DocumentNotFoundError,
+    DocumentProcessingError,
+    InvalidDocumentStateError,
+    process_document,
+)
+from app.api.documents import create_document_upload
 
 router = APIRouter(
     prefix="/knowledge-bases",
@@ -60,8 +68,7 @@ def list_knowledge_bases(
     total = query.count()
 
     items = (
-        query
-        .order_by(
+        query.order_by(
             KnowledgeBase.created_at.desc(),
             KnowledgeBase.id.desc(),
         )
@@ -72,6 +79,72 @@ def list_knowledge_bases(
 
     return KnowledgeBaseListResponse(
         items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post(
+    "/{knowledge_base_id}/documents",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_knowledge_base_document(
+    knowledge_base_id: uuid.UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> DocumentResponse:
+    """Upload a document into a specific knowledge base."""
+
+    return await create_document_upload(
+        file=file,
+        db=db,
+        knowledge_base_id=knowledge_base_id,
+    )
+
+
+@router.get(
+    "/{knowledge_base_id}/documents",
+    response_model=DocumentListResponse,
+)
+def list_knowledge_base_documents(
+    knowledge_base_id: uuid.UUID,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> DocumentListResponse:
+    """Return paginated documents belonging to one knowledge base."""
+
+    knowledge_base = (
+        db.query(KnowledgeBase)
+        .filter(KnowledgeBase.id == knowledge_base_id)
+        .first()
+    )
+
+    if knowledge_base is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Knowledge base not found.",
+        )
+
+    query = db.query(Document).filter(
+        Document.knowledge_base_id == knowledge_base_id
+    )
+    total = query.count()
+
+    documents = (
+        query.order_by(
+            Document.created_at.desc(),
+            Document.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    return DocumentListResponse(
+        items=documents,
         total=total,
         limit=limit,
         offset=offset,
