@@ -1,8 +1,7 @@
-
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,11 +18,22 @@ class Document(Base):
         primary_key=True,
         default=uuid.uuid4,
     )
+
+    knowledge_base_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("knowledge_bases.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str] = mapped_column(String(127), nullable=False)
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     checksum_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
-    storage_key: Mapped[str | None] = mapped_column(String(255), nullable=True,)
+    storage_key: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
 
     status: Mapped[str] = mapped_column(
         String(32),
@@ -37,6 +47,7 @@ class Document(Base):
         nullable=False,
         server_default=func.now(),
     )
+
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
