@@ -1,0 +1,25 @@
+{
+  "name": "rag-astra",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1FahadShah/RAG-Astra.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/1FahadShah/RAG-Astra/issues"
+  },
+  "homepage": "https://github.com/1FahadShah/RAG-Astra#readme",
+  "private": "true",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}
