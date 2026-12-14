@@ -1,5 +1,6 @@
 
 import json
+import re
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -16,6 +17,9 @@ from app.llm.gemini import GeminiProvider
 from app.schemas.answer import AnswerCitation, AnswerResponse
 from app.schemas.evidence import EvidenceCollection
 from app.services.prompt_builder import build_answer_prompt
+
+
+CITATION_MARKER_PATTERN = re.compile(r"\[(E[1-9]\d*)\]")
 
 
 class GeneratedAnswer(BaseModel):
@@ -36,7 +40,7 @@ def _parse_generated_answer(
     content: str,
     evidence: EvidenceCollection,
 ) -> GeneratedAnswer:
-    """Parse model JSON and verify every citation against retrieved evidence."""
+    """Parse model JSON and verify citations against retrieved evidence."""
 
     try:
         payload = json.loads(content)
@@ -61,6 +65,16 @@ def _parse_generated_answer(
     if unknown_ids:
         raise AnswerGenerationError(
             "The answer provider referenced unavailable evidence."
+        )
+
+    answer_markers = set(
+        CITATION_MARKER_PATTERN.findall(generated.answer)
+    )
+    declared_citations = set(generated.citations)
+
+    if answer_markers != declared_citations:
+        raise AnswerGenerationError(
+            "The answer text and citation list are inconsistent."
         )
 
     if not generated.insufficient_evidence and not generated.citations:
