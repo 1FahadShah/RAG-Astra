@@ -1,0 +1,127 @@
+﻿NORTHSTAR CLOUD - PRODUCT AND SUBSCRIPTION GUIDE
+
+DOCUMENT ID: NC-PRODUCT-001
+DOCUMENT TYPE: Product Documentation
+VERSION: 1.0
+EFFECTIVE DATE: 1 December 2026
+
+1. COMPANY OVERVIEW
+
+Northstar Cloud is a fictional business software company providing a cloud-based workspace for small and medium-sized businesses. Its platform helps teams manage projects, collaborate on documents, track operational activities, and monitor business performance.
+
+The platform is accessible through a web browser. Customers can create workspaces, invite team members, assign roles, and organize their work using projects and shared resources.
+
+2. SUBSCRIPTION PLANS
+
+Northstar Cloud offers three subscription plans: Starter, Growth, and Enterprise.
+
+STARTER PLAN
+
+Price: $12 per user per month.
+Minimum users: 1.
+Maximum users: 5.
+
+Features:
+- Basic project management.
+- Shared document workspace.
+- Standard task management.
+- Basic activity history.
+- Email support.
+- 5 GB storage per user.
+
+The Starter plan is designed for individuals and small teams that need basic collaboration and project organization.
+
+GROWTH PLAN
+
+Price: $29 per user per month.
+Minimum users: 3.
+Maximum users: 50.
+
+Features:
+- Everything included in Starter.
+- Advanced project analytics.
+- Workflow automation.
+- Custom project templates.
+- Team performance dashboards.
+- Priority email support.
+- 50 GB storage per user.
+- Role-based access controls.
+
+The Growth plan is intended for growing teams that need more advanced collaboration, automation, and reporting capabilities.
+
+ENTERPRISE PLAN
+
+Price: Custom annual pricing.
+Minimum users: 50.
+Maximum users: No fixed maximum.
+
+Features:
+- Everything included in Growth.
+- Dedicated account manager.
+- Single sign-on (SSO).
+- Advanced audit logs.
+- Custom integrations.
+- Enterprise security controls.
+- Dedicated support channel.
+- Custom storage allocation.
+- Contract-specific service-level agreements.
+
+Enterprise pricing is determined by the number of users, storage requirements, integration requirements, and negotiated contract terms. Northstar Cloud does not publish a fixed Enterprise per-user price.
+
+3. BILLING RULES
+
+Starter and Growth subscriptions are billed monthly on a per-user basis.
+
+Enterprise subscriptions are billed annually according to the signed customer agreement.
+
+A subscription's billing cycle begins on the date the customer activates the subscription.
+
+Adding users during an active billing cycle may result in prorated charges. The final amount depends on the remaining billing period and the applicable plan price.
+
+Removing users does not automatically generate a refund for the current billing period.
+
+4. PLAN CHANGES
+
+Customers can upgrade from Starter to Growth or Enterprise.
+
+An upgrade takes effect immediately after confirmation. Any applicable price difference is calculated according to the remaining billing period.
+
+Customers can request a downgrade. Downgrades take effect at the beginning of the next billing cycle.
+
+Before downgrading, customers must ensure that their usage complies with the limits of the destination plan.
+
+5. STORAGE LIMITS
+
+Starter provides 5 GB per user.
+Growth provides 50 GB per user.
+Enterprise storage is defined in the signed contract.
+
+Storage limits are calculated using the combined storage allocated to the workspace.
+
+If a workspace exceeds its allocated storage, administrators must remove unnecessary files or contact Northstar Cloud to discuss an appropriate plan.
+
+6. USER ACCESS AND ADMINISTRATION
+
+Workspace administrators can invite users, deactivate accounts, assign roles, and manage workspace settings.
+
+The Growth and Enterprise plans support role-based access controls.
+
+The Enterprise plan additionally supports single sign-on and advanced audit logs.
+
+7. PRODUCT AVAILABILITY
+
+Northstar Cloud is a cloud-hosted platform. Access requires an internet connection and a supported web browser.
+
+The company does not currently offer a fully offline desktop application.
+
+8. IMPORTANT LIMITATIONS
+
+- Starter does not include workflow automation.
+- Starter does not include advanced analytics.
+- Starter does not include role-based access controls.
+- Growth does not include a dedicated account manager.
+- Growth does not include single sign-on.
+- Enterprise pricing is contract-specific.
+- Enterprise storage allocation is contract-specific.
+
+END OF DOCUMENT
