@@ -1,24 +1,22 @@
-
-import os
+﻿import os
 
 import pytest
 
 
 def pytest_configure(config):
     """
-    Configure PostgreSQL integration tests.
+    PostgreSQL integration tests must use an explicitly configured
+    RAG_ASTRA_TEST_DATABASE_URL.
 
-    Priority:
-    1. Explicit RAG_ASTRA_TEST_DATABASE_URL
-    2. Existing DATABASE_URL from the project's .env
+    Never fall back to the application's DATABASE_URL.
     """
 
-    if os.getenv("RAG_ASTRA_TEST_DATABASE_URL"):
+    if not os.getenv("RAG_ASTRA_TEST_DATABASE_URL"):
         return
 
-    from app.core.config import get_settings
 
-    database_url = get_settings().database_url
+def pytest_report_header(config):
+    if os.getenv("RAG_ASTRA_TEST_DATABASE_URL"):
+        return "PostgreSQL integration tests: explicitly configured test database"
 
-    if database_url:
-        os.environ["RAG_ASTRA_TEST_DATABASE_URL"] = database_url
+    return "PostgreSQL integration tests: skipped (no test database configured)"

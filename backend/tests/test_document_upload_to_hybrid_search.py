@@ -1,4 +1,4 @@
-﻿
+
 import os
 import tempfile
 import unittest
@@ -55,7 +55,7 @@ class TestDocumentUploadToHybridSearch(unittest.TestCase):
             cls.engine = create_engine(
                 url,
                 connect_args={
-                    "options": f"-csearch_path={cls.schema_name},extensions,public",
+                    "options": f"-csearch_path={cls.schema_name},extensions",
                     "connect_timeout": 10,
                 },
                 pool_pre_ping=True,

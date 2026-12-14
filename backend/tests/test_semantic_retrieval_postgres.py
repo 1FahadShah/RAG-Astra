@@ -49,7 +49,7 @@ class TestSemanticRetrievalPostgres(unittest.TestCase):
                 url,
                 connect_args={
                     "options": (
-                        f"-csearch_path={cls.schema_name},extensions,public"
+                        f"-csearch_path={cls.schema_name},extensions"
                     )
                 },
                 pool_pre_ping=True,

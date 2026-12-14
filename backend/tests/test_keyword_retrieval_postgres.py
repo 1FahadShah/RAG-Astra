@@ -60,7 +60,7 @@ class TestKeywordRetrievalPostgres(unittest.TestCase):
                 pool_recycle=300,
                 connect_args={
                     "options": (
-                        f"-csearch_path={cls.schema_name},extensions,public"
+                        f"-csearch_path={cls.schema_name},extensions"
                     ),
                     "connect_timeout": 10,
                 },
