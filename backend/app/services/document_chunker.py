@@ -19,6 +19,76 @@ class DocumentChunk:
         return len(self.text)
 
 
+def _find_chunk_end(
+    text: str,
+    start: int,
+    chunk_size: int,
+) -> int:
+    """Find a chunk end that preferably preserves complete words."""
+    text_length = len(text)
+    end = min(start + chunk_size, text_length)
+
+    if end >= text_length:
+        return end
+
+    # Prefer a whitespace boundary in the latter half of the window.
+    search_start = start + chunk_size // 2
+
+    boundary = max(
+        text.rfind(" ", search_start, end),
+        text.rfind("\n", search_start, end),
+        text.rfind("\t", search_start, end),
+        text.rfind("\r", search_start, end),
+    )
+
+    if boundary > start:
+        return boundary
+
+    # If no suitable boundary exists in the latter half,
+    # use the last available whitespace before the limit.
+    boundary = max(
+        text.rfind(" ", start, end),
+        text.rfind("\n", start, end),
+        text.rfind("\t", start, end),
+        text.rfind("\r", start, end),
+    )
+
+    if boundary > start:
+        return boundary
+
+    # A single unbroken token may exceed the chunk size.
+    # In that case, a hard boundary is unavoidable.
+    return end
+
+
+def _find_next_start(
+    text: str,
+    start: int,
+    end: int,
+    overlap: int,
+) -> int:
+    """Calculate the next start while avoiding partial words."""
+    next_start = max(start + 1, end - overlap)
+
+    if next_start >= end:
+        return next_start
+
+    # If the calculated position is inside a word,
+    # advance to the next whitespace boundary.
+    if (
+        not text[next_start].isspace()
+        and not text[next_start - 1].isspace()
+    ):
+        while next_start < end and not text[next_start].isspace():
+            next_start += 1
+
+    # Skip whitespace so the next chunk starts at a word.
+    while next_start < end and text[next_start].isspace():
+        next_start += 1
+
+    return next_start
+
+
 def _split_text(
     text: str,
     chunk_size: int,
@@ -30,30 +100,26 @@ def _split_text(
     text_length = len(text)
 
     while start < text_length:
-        end = min(start + chunk_size, text_length)
-
-        if end < text_length:
-            # Prefer a whitespace boundary in the latter half of the window.
-            boundary = max(
-                text.rfind(" ", start + chunk_size // 2, end),
-                text.rfind("\n", start + chunk_size // 2, end),
-            )
-            if boundary > start:
-                end = boundary
+        end = _find_chunk_end(
+            text=text,
+            start=start,
+            chunk_size=chunk_size,
+        )
 
         chunk = text[start:end].strip()
+
         if chunk:
             chunks.append(chunk)
 
         if end >= text_length:
             break
 
-        # Calculate the next start from the actual end of this chunk.
-        next_start = max(start + 1, end - overlap)
-
-        # Move forward to the next word boundary when possible.
-        while next_start < end and text[next_start].isspace():
-            next_start += 1
+        next_start = _find_next_start(
+            text=text,
+            start=start,
+            end=end,
+            overlap=overlap,
+        )
 
         if next_start <= start:
             raise RuntimeError("Chunking failed to make forward progress.")
@@ -70,8 +136,11 @@ def chunk_document(
 ) -> list[DocumentChunk]:
     """Create ordered chunks while preserving source provenance.
 
-    Chunk sizing is character-based, not token-based. Tune these initial
-    defaults against retrieval evaluation after choosing an embedding model.
+    Chunk sizing is character-based, not token-based.
+
+    Chunks prefer complete word boundaries. Splitting a word is
+    unavoidable when an individual unbroken token exceeds the
+    configured chunk size.
     """
     if chunk_size < 1:
         raise ValueError("chunk_size must be greater than zero.")

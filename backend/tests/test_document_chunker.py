@@ -144,5 +144,73 @@ class DocumentChunkerTests(unittest.TestCase):
                 "Adjacent chunks should share some words.",
             )
 
+    def test_chunks_do_not_start_or_end_inside_words(self):
+        words = [f"word{i}" for i in range(100)]
+        text = " ".join(words)
+
+        extraction = self.make_extraction(
+            ExtractedUnit(text=text, unit_index=0)
+        )
+
+        chunks = chunk_document(
+            extraction,
+            chunk_size=50,
+            overlap=20,
+        )
+
+        self.assertGreater(len(chunks), 1)
+
+        original_words = set(words)
+
+        for chunk in chunks:
+            chunk_words = chunk.text.split()
+
+            self.assertTrue(chunk_words)
+
+            for word in chunk_words:
+                self.assertIn(
+                    word,
+                    original_words,
+                    f"Partial word detected in chunk: {word!r}",
+                )
+
+    def test_long_unbroken_token_can_exceed_word_boundary_constraints(self):
+        text = "A" * 120
+
+        extraction = self.make_extraction(
+            ExtractedUnit(text=text, unit_index=0)
+        )
+
+        chunks = chunk_document(
+            extraction,
+            chunk_size=50,
+            overlap=10,
+        )
+
+        self.assertGreater(len(chunks), 1)
+        self.assertEqual("".join(chunk.text for chunk in chunks[:1]), "A" * 50)
+
+    def test_chunking_handles_newline_boundaries(self):
+        text = "\n".join(f"section{i}" for i in range(30))
+
+        extraction = self.make_extraction(
+            ExtractedUnit(text=text, unit_index=0)
+        )
+
+        chunks = chunk_document(
+            extraction,
+            chunk_size=50,
+            overlap=10,
+        )
+
+        self.assertGreater(len(chunks), 1)
+
+        original_words = set(text.split())
+
+        for chunk in chunks:
+            for word in chunk.text.split():
+                self.assertIn(word, original_words)
+
+
 if __name__ == "__main__":
     unittest.main()
